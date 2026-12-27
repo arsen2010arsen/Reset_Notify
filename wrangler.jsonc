@@ -1,0 +1,44 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "reset-notify",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-17",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.1
+    }
+  },
+  "kv_namespaces": [
+    {
+      "binding": "STATE_KV",
+      "id": "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+    }
+  ],
+  "triggers": {
+    "crons": [
+      // Fast track: Bluesky X-mirrors + official Status RSS every 10 min (:00, :10, :20, :30, :40, :50)
+      "*/10 * * * *",
+      // Search & News track: staggered at :05 and :35 to avoid concurrent KV writes with the 10-min cron
+      "5,35 * * * *"
+    ]
+  },
+  "vars": {
+    "GEMINI_MODEL": "gemini-2.5-flash-lite",
+    "MAX_POST_AGE_HOURS": "24",
+    "EVENT_COOLDOWN_HOURS": "48",
+    // Keeps broadcast safely within Cloudflare Workers Free Tier's 50 subrequests/invocation limit
+    "MAX_SUBSCRIBERS": "35"
+  }
+  // Secrets (set via `wrangler secret put <NAME>`, never commit):
+  // - TELEGRAM_BOT_TOKEN
+  // - TELEGRAM_CHAT_ID
+  // - TELEGRAM_WEBHOOK_SECRET
+  // - GEMINI_API_KEY
+}

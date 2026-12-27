@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Wrangler types
+        run: npm run cf-typegen
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run Workers runtime tests
+        run: npm test
+
+      - name: Verify no committed secrets or local files
+        run: |
+          if [ -f .dev.vars ] || [ -f wrangler.production.jsonc ]; then
+            echo "ERROR: Private local config files must never be committed!"
+            exit 1
+          fi
