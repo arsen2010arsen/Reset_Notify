@@ -21,6 +21,14 @@ export function decodeXmlEntities(input: string): string {
     .replace(/&amp;/g, "&");
 }
 
+function shortHash(input: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < input.length; i++) {
+    h = Math.imul(h ^ input.charCodeAt(i), 0x01000193);
+  }
+  return (h >>> 0).toString(36);
+}
+
 function stripHtml(input: string): string {
   return input
     .replace(/<[^>]+>/g, " ")
@@ -108,7 +116,11 @@ export function parseRssXml(
     const itemKey = (rawGuid || safeUrl).slice(0, 180);
 
     items.push({
-      id: `${config.id}:${itemKey}`,
+      // A status incident keeps its guid while updates are appended to it
+      id:
+        config.kind === "status_rss"
+          ? `${config.id}:${itemKey}:${shortHash(text)}`
+          : `${config.id}:${itemKey}`,
       sourceId: config.id,
       sourceKind: config.kind,
       productHint: config.product,
@@ -128,6 +140,7 @@ export async function fetchRssFeed(
   config: RssFeedConfig,
   maxAgeHours: number,
   fetchFn: typeof fetch = fetch,
+  nowMs: number = Date.now(),
 ): Promise<RawItem[]> {
   const response = await fetchFn(config.url, {
     headers: {
@@ -143,5 +156,5 @@ export async function fetchRssFeed(
   }
 
   const xml = await readBoundedText(response, MAX_RSS_RESPONSE_BYTES);
-  return parseRssXml(xml, config, maxAgeHours);
+  return parseRssXml(xml, config, maxAgeHours, nowMs);
 }

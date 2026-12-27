@@ -45,6 +45,7 @@ export interface SourceHealth {
   fetched: number;
   error?: string;
   checkedAt: string;
+  latestPostAt?: string;
 }
 
 export interface SentAlertRecord {

@@ -3,6 +3,8 @@ import { readBoundedText, sanitizeUrl } from "../security/guard.js";
 import type { RawItem } from "../types.js";
 
 const MAX_BSKY_RESPONSE_BYTES = 256 * 1024;
+// Mirrors can lag by a day or two; older originals are history, not news
+const MAX_ORIGINAL_AGE_HOURS = 72;
 
 interface BskyFacet {
   features?: Array<{
@@ -94,6 +96,8 @@ export function parseBlueskyFeed(
   nowMs: number = Date.now(),
 ): RawItem[] {
   const cutoffMs = nowMs - maxAgeHours * 3600_000;
+  const originalCutoffMs =
+    nowMs - Math.max(maxAgeHours, MAX_ORIGINAL_AGE_HOURS) * 3600_000;
   const items: RawItem[] = [];
 
   for (const entry of data.feed ?? []) {
@@ -105,7 +109,9 @@ export function parseBlueskyFeed(
     if (!publishedAt) continue;
 
     const publishedMs = Date.parse(publishedAt);
-    if (Number.isNaN(publishedMs) || publishedMs < cutoffMs) continue;
+    if (Number.isNaN(publishedMs) || publishedMs < originalCutoffMs) continue;
+    const indexedMs = Date.parse(post.indexedAt ?? "") || publishedMs;
+    if (Math.max(publishedMs, indexedMs) < cutoffMs) continue;
 
     const rkey = extractRkey(post.uri);
     if (!rkey) continue;
@@ -149,6 +155,8 @@ export async function fetchBlueskyMirror(
   config: BlueskyMirrorConfig,
   maxAgeHours: number,
   fetchFn: typeof fetch = fetch,
+  nowMs: number = Date.now(),
+  onLatestPost?: (iso: string) => void,
 ): Promise<RawItem[]> {
   const endpoint = `https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=${encodeURIComponent(config.handle)}&limit=25`;
   const response = await fetchFn(endpoint, {
@@ -165,5 +173,10 @@ export async function fetchBlueskyMirror(
 
   const rawText = await readBoundedText(response, MAX_BSKY_RESPONSE_BYTES);
   const data = JSON.parse(rawText) as BskyAuthorFeedResponse;
-  return parseBlueskyFeed(data, config, maxAgeHours);
+  const latest = Math.max(
+    0,
+    ...(data.feed ?? []).map((e) => Date.parse(e.post?.indexedAt ?? "") || 0),
+  );
+  if (latest > 0) onLatestPost?.(new Date(latest).toISOString());
+  return parseBlueskyFeed(data, config, maxAgeHours, nowMs);
 }

@@ -11,7 +11,7 @@ const KEY_SEEN_EVENTS = "seen:events";
 const KEY_META_STATUS = "meta:status";
 const KEY_SUBSCRIBERS = "subscribers:chats";
 
-const MAX_SEEN_ITEMS = 500;
+const MAX_SEEN_ITEMS = 1000;
 const MAX_RECENT_ALERTS = 10;
 
 export interface SeenEventsMap {
@@ -78,7 +78,15 @@ export class StateStore {
     cooldownHours: number,
     nowMs: number = Date.now(),
   ): void {
-    const expiresAt = nowMs + cooldownHours * 3600_000;
+    let expiresAt = nowMs + cooldownHours * 3600_000;
+    // A promo that ends next week must stay deduplicated until it ends
+    const eventMs = Date.parse(alert.eventKey.match(/\d{4}-\d{2}-\d{2}$/)?.[0] ?? "");
+    if (!Number.isNaN(eventMs)) {
+      expiresAt = Math.max(
+        expiresAt,
+        Math.min(eventMs + 48 * 3600_000, nowMs + 30 * 24 * 3600_000),
+      );
+    }
     events[alert.eventKey] = expiresAt;
 
     const dayBucketKey = `bucket:${alert.product.toLowerCase()}:${alert.eventType}:${alert.publishedAt.slice(0, 10)}`;

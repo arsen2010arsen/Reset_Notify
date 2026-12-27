@@ -2,9 +2,11 @@
 
 Повністю безкоштовний (**$0/міс**) Telegram-бот на **Cloudflare Workers**, який 24/7 відстежує офіційні анонси про **позапланові скиди лімітів**, **анонсовані майбутні спец-скиди** (святкові, компенсаційні, banked resets) і **тимчасові 2x / бонуси квот** для:
 
-- **Antigravity** (`@antigravity`, `@_mohansolo`, `@GoogleDeepMind`)
-- **Claude / Claude Code** (`@ClaudeDevs`, `@claudeai`, `@AnthropicAI`, `@bcherny`, `@trq212`)
-- **Codex** (`@thsottiaux`, `@OpenAIDevs`, `@OpenAI`, `@sama`)
+- **Antigravity** (лише через новинні стрічки)
+- **Claude / Claude Code** (`@ClaudeDevs`, `@AnthropicAI`, `@bcherny`, `@trq212` напряму)
+- **Codex** (`@thsottiaux`, `@OpenAI`, `@sama` напряму)
+
+Для `@antigravity`, `@_mohansolo`, `@GoogleDeepMind`, `@claudeai` та `@OpenAIDevs` дзеркал немає, тому їхні анонси бот бачить лише в новинах.
 
 Бот ігнорує звичайні дефолтні цикли (5-годинне вікно, регулярні тижневі скиди, гайди) і дедуплікує однакові події з різних джерел.
 
@@ -81,7 +83,7 @@ npm test
 Детальніше — у [SECURITY.md](SECURITY.md):
 - Constant-time перевірка `X-Telegram-Bot-Api-Secret-Token` (`SHA-256` + `crypto.subtle.timingSafeEqual`).
 - Rate limiting per-chat через Cloudflare Cache API (без витрат KV-записів), обмеження розміру запитів (32 KB) і потокових відповідей джерел (64–256 KB).
-- Лише приватні чати для публічних підписок, ліміт `MAX_SUBSCRIBERS` (35 на Free Tier) та авто-відписка заблокованих користувачів (`403` / `my_chat_member`).
+- Лише приватні чати для публічних підписок, ліміт `MAX_SUBSCRIBERS` (30 на Free Tier) та авто-відписка заблокованих користувачів (`403` / `my_chat_member`).
 - Захист від prompt injection (`<untrusted_post>`) і строга перевірка URL.
 - Секрети ніколи не зберігаються в репозиторії (`.dev.vars` та `wrangler.production.jsonc` у `.gitignore`).
 

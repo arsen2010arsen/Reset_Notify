@@ -19,11 +19,16 @@ import type {
   SentAlertRecord,
   SourceHealth,
 } from "../types.js";
-import { classifyItemWithGemini } from "./classifier.js";
+import {
+  classifyItemWithGemini,
+  ClassifierUnavailableError,
+} from "./classifier.js";
 import { prefilterItem } from "./prefilter.js";
 
 const MAX_CLASSIFY_PER_CYCLE = 5;
 const MAX_ALERTS_PER_CYCLE = 3;
+// Free tier allows 50 external subrequests; sources and Gemini take about 20
+const MAX_SENDS_PER_CYCLE = 30;
 
 export interface RunCycleOptions {
   dryRun?: boolean;
@@ -34,6 +39,17 @@ export interface RunCycleOptions {
 function parsePositiveInt(val: string | undefined, fallback: number): number {
   const n = Number.parseInt(val ?? "", 10);
   return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+/** Same tweet from two mirrors: same author, minute and opening words. */
+function mirrorFingerprint(item: RawItem): string | null {
+  if (item.sourceKind !== "bluesky") return null;
+  const head = item.text
+    .toLowerCase()
+    .replace(/https?:\/\/\S+/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, "")
+    .slice(0, 40);
+  return `fp:${item.author}:${item.publishedAt.slice(0, 16)}:${head}`;
 }
 
 export async function runMonitorCycle(
@@ -62,9 +78,19 @@ export async function runMonitorCycle(
         (async () => {
           const checkedAt = new Date().toISOString();
           try {
-            const items = await fetchBlueskyMirror(cfg, maxAgeHours, fetchFn);
+            let latestPostAt: string | undefined;
+            const items = await fetchBlueskyMirror(
+              cfg,
+              maxAgeHours,
+              fetchFn,
+              nowMs,
+              (iso) => {
+                latestPostAt = iso;
+              },
+            );
             allItems.push(...items);
             sourceHealth.push({
+              latestPostAt,
               sourceId: cfg.id,
               kind: "bluesky",
               ok: true,
@@ -92,7 +118,7 @@ export async function runMonitorCycle(
         (async () => {
           const checkedAt = new Date().toISOString();
           try {
-            const items = await fetchRssFeed(cfg, maxAgeHours, fetchFn);
+            const items = await fetchRssFeed(cfg, maxAgeHours, fetchFn, nowMs);
             allItems.push(...items);
             sourceHealth.push({
               sourceId: cfg.id,
@@ -136,7 +162,7 @@ export async function runMonitorCycle(
           }
           const checkedAt = new Date().toISOString();
           try {
-            const items = await fetchRssFeed(cfg, maxAgeHours, fetchFn);
+            const items = await fetchRssFeed(cfg, maxAgeHours, fetchFn, nowMs);
             allItems.push(...items);
             sourceHealth.push({
               sourceId: cfg.id,
@@ -166,7 +192,7 @@ export async function runMonitorCycle(
         (async () => {
           const checkedAt = new Date().toISOString();
           try {
-            const items = await fetchRssFeed(cfg, maxAgeHours, fetchFn);
+            const items = await fetchRssFeed(cfg, maxAgeHours, fetchFn, nowMs);
             allItems.push(...items);
             sourceHealth.push({
               sourceId: cfg.id,
@@ -254,36 +280,69 @@ export async function runMonitorCycle(
   let seenItemsDirty = false;
   let seenEventsDirty = false;
   const sentAlerts: SentAlertRecord[] = [];
+  const maxAlerts = Math.max(
+    1,
+    Math.min(
+      MAX_ALERTS_PER_CYCLE,
+      Math.floor(MAX_SENDS_PER_CYCLE / Math.max(1, initialSubscribers.length)),
+    ),
+  );
+
+  // Only items with a final outcome are remembered; the rest are retried next cycle
+  const markSeen = (...ids: Array<string | null>) => {
+    for (const id of ids) {
+      if (!id || seenSet.has(id)) continue;
+      seenSet.add(id);
+      seenList.push(id);
+      seenItemsDirty = true;
+    }
+  };
 
   for (const item of allItems) {
     if (seenSet.has(item.id)) continue;
 
+    const fingerprint = mirrorFingerprint(item);
+    if (fingerprint && seenSet.has(fingerprint)) {
+      markSeen(item.id);
+      continue;
+    }
+
     // Respect Workers Free Tier 50-subrequest budget & Gemini RPM limits
     if (
       classifiedCount >= MAX_CLASSIFY_PER_CYCLE ||
-      sentAlerts.length >= MAX_ALERTS_PER_CYCLE
+      sentAlerts.length >= maxAlerts
     ) {
       break;
     }
 
     newCount++;
-    seenSet.add(item.id);
-    seenList.push(item.id);
-    seenItemsDirty = true;
 
     const pre = prefilterItem(item);
-    if (!pre.passed) continue;
+    if (!pre.passed) {
+      markSeen(item.id);
+      continue;
+    }
 
     prefilteredCount++;
     classifiedCount++;
 
-    const classified = await classifyItemWithGemini(
-      item,
-      env.GEMINI_API_KEY,
-      geminiModel,
-      fetchFn,
-    );
-    if (!classified || !classified.isRelevant) continue;
+    let classified;
+    try {
+      classified = await classifyItemWithGemini(
+        item,
+        env.GEMINI_API_KEY,
+        geminiModel,
+        fetchFn,
+      );
+    } catch (error) {
+      if (!(error instanceof ClassifierUnavailableError)) throw error;
+      errors.push(`classifier(${item.sourceId}): ${error.message}`);
+      continue;
+    }
+    if (!classified || !classified.isRelevant) {
+      markSeen(item.id, fingerprint);
+      continue;
+    }
 
     if (
       store.isDuplicateEvent(
@@ -294,6 +353,7 @@ export async function runMonitorCycle(
       )
     ) {
       skippedDuplicateEvents++;
+      markSeen(item.id, fingerprint);
       continue;
     }
 
@@ -347,9 +407,6 @@ export async function runMonitorCycle(
 
         // Only retry on next cron if ZERO recipients succeeded and there was a transient error
         if (deliveredCount === 0 && transientFailureCount > 0) {
-          seenSet.delete(item.id);
-          const idx = seenList.lastIndexOf(item.id);
-          if (idx !== -1) seenList.splice(idx, 1);
           continue;
         }
       } else {
@@ -363,6 +420,7 @@ export async function runMonitorCycle(
       }
     }
 
+    markSeen(item.id, fingerprint);
     store.recordSentEvent(seenEvents, classified, cooldownHours, nowMs);
     seenEventsDirty = true;
 

@@ -33,7 +33,7 @@ export interface TelegramUpdate {
 
 function parseMaxSubscribers(val: string | undefined): number {
   const n = Number.parseInt(val ?? "", 10);
-  return Number.isFinite(n) && n > 0 ? Math.min(n, 200) : 35;
+  return Number.isFinite(n) && n > 0 ? Math.min(n, 200) : 30;
 }
 
 export async function verifyWebhookSecret(

@@ -11,6 +11,8 @@ import type {
   MonitorCycleSummary,
 } from "../types.js";
 
+const SILENT_MS = 7 * 24 * 3600_000;
+
 export function escapeHtml(input: string): string {
   return input
     .replace(/&/g, "&amp;")
@@ -93,22 +95,41 @@ export function formatStatusHtml(
     }
   }
 
+  const silent = sources.filter(
+    (s) => s.latestPostAt && Date.now() - Date.parse(s.latestPostAt) > SILENT_MS,
+  );
+  if (silent.length > 0) {
+    lines.push("");
+    lines.push("💤 <b>Дзеркала без нових постів понад 7 днів:</b>");
+    for (const s of silent) {
+      lines.push(`• <code>${escapeHtml(s.sourceId)}</code>`);
+    }
+  }
+
   return lines.join("\n");
 }
 
 export function formatSourcesHtml(): string {
-  const lines = [
-    "📡 <b>Відстежувані офіційні акаунти та джерела</b>",
-    "",
-    `<b>Antigravity:</b> ${OFFICIAL_ACCOUNTS_BY_PRODUCT.Antigravity.map(escapeHtml).join(", ")}`,
-    `<b>Claude:</b> ${OFFICIAL_ACCOUNTS_BY_PRODUCT.Claude.map(escapeHtml).join(", ")}`,
-    `<b>Codex:</b> ${OFFICIAL_ACCOUNTS_BY_PRODUCT.Codex.map(escapeHtml).join(", ")}`,
+  const mirrored = new Set(BLUESKY_MIRROR_SOURCES.map((s) => s.xHandle));
+  const lines = ["📡 <b>Офіційні акаунти та джерела</b>"];
+  for (const [product, accounts] of Object.entries(OFFICIAL_ACCOUNTS_BY_PRODUCT)) {
+    const direct = accounts.filter((a) => mirrored.has(a));
+    const indirect = accounts.filter((a) => !mirrored.has(a));
+    lines.push("", `<b>${escapeHtml(product)}</b>`);
+    if (direct.length > 0) {
+      lines.push(`Напряму: ${direct.map(escapeHtml).join(", ")}`);
+    }
+    if (indirect.length > 0) {
+      lines.push(`Лише через новини: ${indirect.map(escapeHtml).join(", ")}`);
+    }
+  }
+  lines.push(
     "",
     `<b>Bluesky X-дзеркала (кожні 10 хв):</b> ${BLUESKY_MIRROR_SOURCES.length}`,
     `<b>Офіційні Status RSS (кожні 10 хв):</b> ${STATUS_RSS_SOURCES.length}`,
     `<b>Новинні RSS (Bing News, 9to5Google, TestingCatalog, TechCrunch, XDA — кожні 30 хв):</b> ${GOOGLE_NEWS_RSS_SOURCES.length}`,
     "<b>AI-фільтр і переказ:</b> Gemini 3.5 Flash-Lite (Free Tier)",
-  ];
+  );
   return lines.join("\n");
 }
 

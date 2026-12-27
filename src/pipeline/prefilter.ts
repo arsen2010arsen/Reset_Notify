@@ -55,8 +55,9 @@ export interface PrefilterResult {
   reason: string;
 }
 
-const OFFICIAL_CASUAL_RESET_RE =
-  /\b(reset|resets|resetting|refill|refilled|replenish|replenished|2x|holiday\s+surprise|banked)\b/i;
+// Official accounts announce casually; let Gemini judge anything limit-shaped
+const OFFICIAL_SIGNAL_RE =
+  /\b(reset\w*|refill\w*|replenish\w*|restor\w+|limits?|usage|quotas?|\d+x(?:ing|ed)?|doubl\w+|banked|surprise|tank|meters?|button)\b|\bback\s+to\s+(full|100)/i;
 
 const NON_LIMIT_RESET_NOISE =
   /\b(git\s+reset|hard\s+reset|soft\s+reset|password\s+reset|factory\s+reset|reset\s+your\s+password|reset\s+the\s+context|context\s+reset)\b/i;
@@ -89,6 +90,15 @@ export function prefilterItem(item: RawItem): PrefilterResult {
     }
   }
 
+  if (
+    item.highTrustOfficial &&
+    item.sourceKind === "bluesky" &&
+    OFFICIAL_SIGNAL_RE.test(haystack) &&
+    !NON_LIMIT_RESET_NOISE.test(haystack)
+  ) {
+    return { passed: true, reason: "official_signal" };
+  }
+
   // For OpenAI/sama general mirrors, avoid non-Codex noise unless Codex or explicit limit reset is mentioned
   if (
     (item.sourceId === "bsky:openai" || item.sourceId === "bsky:sama") &&
@@ -104,17 +114,6 @@ export function prefilterItem(item: RawItem): PrefilterResult {
 
   if (WEAK_RESET_ACTION.test(haystack) && LIMIT_DOMAIN_WORD.test(haystack)) {
     return { passed: true, reason: "weak_action_plus_limit" };
-  }
-
-  // Official product lead accounts often announce resets casually without repeating "limit"/"quota"
-  // e.g. "Reset lands before 1pm PST today" or "Second reset landing tomorrow"
-  if (
-    item.highTrustOfficial &&
-    item.sourceKind === "bluesky" &&
-    OFFICIAL_CASUAL_RESET_RE.test(haystack) &&
-    !NON_LIMIT_RESET_NOISE.test(haystack)
-  ) {
-    return { passed: true, reason: "official_casual_reset" };
   }
 
   return { passed: false, reason: "no_reset_signal" };

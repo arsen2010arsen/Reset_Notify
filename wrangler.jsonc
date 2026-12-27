@@ -36,7 +36,7 @@
     "MAX_POST_AGE_HOURS": "24",
     "EVENT_COOLDOWN_HOURS": "48",
     // Keeps broadcast safely within Cloudflare Workers Free Tier's 50 subrequests/invocation limit
-    "MAX_SUBSCRIBERS": "35"
+    "MAX_SUBSCRIBERS": "30"
   }
   // Secrets (set via `wrangler secret put <NAME>`, never commit):
   // - TELEGRAM_BOT_TOKEN
