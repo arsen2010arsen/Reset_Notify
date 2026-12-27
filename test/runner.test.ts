@@ -32,8 +32,13 @@ describe("runMonitorCycle integration", () => {
         return Response.json({ feed: [] });
       }
 
-      // Status RSS
-      if (url.includes("status.claude.com") || url.includes("status.openai.com")) {
+      // Status & general tech RSS
+      if (
+        url.includes("status.claude.com") ||
+        url.includes("status.openai.com") ||
+        url.includes("9to5google.com") ||
+        url.includes("testingcatalog.com")
+      ) {
         return new Response("<rss><channel></channel></rss>", { status: 200 });
       }
 

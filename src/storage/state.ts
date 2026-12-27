@@ -170,11 +170,20 @@ export class StateStore {
     runAt: string;
     sourceHealth: SourceHealth[];
     newAlerts: SentAlertRecord[];
+    activeSourceIds?: Set<string>;
   }): Promise<BotStateMeta> {
     const meta = await this.loadMeta();
     meta.lastRunAt = params.runAt;
     meta.lastMode = params.mode;
     meta.totalAlertsSent += params.newAlerts.length;
+
+    if (params.activeSourceIds) {
+      for (const existingId of Object.keys(meta.sources)) {
+        if (!params.activeSourceIds.has(existingId)) {
+          delete meta.sources[existingId];
+        }
+      }
+    }
 
     for (const sh of params.sourceHealth) {
       meta.sources[sh.sourceId] = sh;

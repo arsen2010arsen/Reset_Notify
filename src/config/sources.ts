@@ -107,6 +107,28 @@ export const GOOGLE_NEWS_RSS_SOURCES: readonly RssFeedConfig[] = [
     highTrustOfficial: false,
   },
   {
+    id: "gnews:antigravity-devs",
+    url: "https://news.google.com/rss/search?q=(%22antigravity%22+OR+%22Varun+Mohan%22)+(reset+OR+quota+OR+limit+OR+surprise+OR+bonus)+when:1d&hl=en-US&gl=US&ceid=US:en",
+    label: "Google News — Antigravity Devs",
+    kind: "rss",
+    product: "Antigravity",
+    highTrustOfficial: false,
+  },
+  {
+    id: "rss:9to5google",
+    url: "https://9to5google.com/feed/",
+    label: "9to5Google",
+    kind: "rss",
+    highTrustOfficial: false,
+  },
+  {
+    id: "rss:testingcatalog",
+    url: "https://www.testingcatalog.com/rss/",
+    label: "TestingCatalog",
+    kind: "rss",
+    highTrustOfficial: false,
+  },
+  {
     id: "gnews:claude",
     url: "https://news.google.com/rss/search?q=(Claude+OR+%22Claude+Code%22+OR+Anthropic)+(reset+OR+%222x+usage%22+OR+%22usage+limit%22+OR+%22rate+limit%22)+when:1d&hl=en-US&gl=US&ceid=US:en",
     label: "Google News — Claude",

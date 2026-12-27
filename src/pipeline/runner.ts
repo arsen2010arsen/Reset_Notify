@@ -47,7 +47,8 @@ export async function runMonitorCycle(
 
   const maxAgeHours = parsePositiveInt(env.MAX_POST_AGE_HOURS, 24);
   const cooldownHours = parsePositiveInt(env.EVENT_COOLDOWN_HOURS, 48);
-  const geminiModel = env.GEMINI_MODEL || "gemini-2.5-flash-lite";
+  const geminiModel = env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+  const enableGeminiSearch = String(env.ENABLE_GEMINI_SEARCH) === "true";
 
   const sourceHealth: SourceHealth[] = [];
   const errors: string[] = [];
@@ -148,7 +149,7 @@ export async function runMonitorCycle(
       );
     }
 
-    if (env.GEMINI_API_KEY) {
+    if (enableGeminiSearch && env.GEMINI_API_KEY) {
       const apiKey = env.GEMINI_API_KEY;
       tasks.push(
         (async () => {
@@ -345,11 +346,18 @@ export async function runMonitorCycle(
     if (seenEventsDirty) {
       await store.saveSeenEvents(seenEvents);
     }
+    const activeSourceIds = new Set<string>([
+      ...BLUESKY_MIRROR_SOURCES.map((s) => s.id),
+      ...STATUS_RSS_SOURCES.map((s) => s.id),
+      ...GOOGLE_NEWS_RSS_SOURCES.map((s) => s.id),
+      ...(enableGeminiSearch ? ["gemini:search"] : []),
+    ]);
     await store.updateMeta({
       mode,
       runAt: startedAt,
       sourceHealth,
       newAlerts: sentAlerts,
+      activeSourceIds,
     });
   }
 

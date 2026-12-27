@@ -30,7 +30,9 @@
     ]
   },
   "vars": {
-    "GEMINI_MODEL": "gemini-2.5-flash-lite",
+    "GEMINI_MODEL": "gemini-3.5-flash-lite",
+    // Google Search Grounding requires a billed Gemini project for Gemini 3+ models; keep "false" on Free Tier
+    "ENABLE_GEMINI_SEARCH": "false",
     "MAX_POST_AGE_HOURS": "24",
     "EVENT_COOLDOWN_HOURS": "48",
     // Keeps broadcast safely within Cloudflare Workers Free Tier's 50 subrequests/invocation limit
