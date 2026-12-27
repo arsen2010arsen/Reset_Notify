@@ -43,6 +43,23 @@ function extractAtomLink(block: string): string | undefined {
   return extractTag(block, "link");
 }
 
+function unwrapBingNewsUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+    if (
+      parsed.hostname.endsWith("bing.com") &&
+      parsed.pathname.includes("apiclick")
+    ) {
+      const target = parsed.searchParams.get("url");
+      const safeTarget = sanitizeUrl(target);
+      if (safeTarget) return safeTarget;
+    }
+  } catch {
+    // Keep original URL
+  }
+  return url;
+}
+
 export function parseRssXml(
   xml: string,
   config: RssFeedConfig,
@@ -71,10 +88,12 @@ export function parseRssXml(
       extractTag(block, "description") ??
       extractTag(block, "summary") ??
       extractTag(block, "content");
-    const rawSource = extractTag(block, "source");
+    const rawSource =
+      extractTag(block, "source") ?? extractTag(block, "News:Source");
 
-    const safeUrl = sanitizeUrl(rawLink);
-    if (!rawTitle || !safeUrl) continue;
+    const rawSafeUrl = sanitizeUrl(rawLink);
+    if (!rawTitle || !rawSafeUrl) continue;
+    const safeUrl = unwrapBingNewsUrl(rawSafeUrl);
 
     const publishedMs = rawDate ? Date.parse(rawDate) : nowMs;
     if (Number.isNaN(publishedMs) || publishedMs < cutoffMs) continue;
@@ -113,7 +132,8 @@ export async function fetchRssFeed(
   const response = await fetchFn(config.url, {
     headers: {
       Accept: "application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
-      "User-Agent": "Mozilla/5.0 (compatible; ResetNotifyBot/1.0)",
+      "User-Agent":
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
     },
     signal: AbortSignal.timeout(8_000),
   });

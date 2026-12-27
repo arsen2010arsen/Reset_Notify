@@ -119,20 +119,20 @@ export async function runMonitorCycle(
   }
 
   if (mode === "search" || mode === "all") {
-    const gnewsSources = GOOGLE_NEWS_RSS_SOURCES.filter((c) =>
-      c.id.startsWith("gnews:"),
+    const bingSources = GOOGLE_NEWS_RSS_SOURCES.filter((c) =>
+      c.id.startsWith("bing:"),
     );
     const otherRssSources = GOOGLE_NEWS_RSS_SOURCES.filter(
-      (c) => !c.id.startsWith("gnews:"),
+      (c) => !c.id.startsWith("bing:"),
     );
 
-    // Fetch Google News RSS sequentially with brief pacing to avoid HTTP 429 burst limits
+    // Fetch Bing News RSS sequentially with brief pacing
     tasks.push(
       (async () => {
-        for (let i = 0; i < gnewsSources.length; i++) {
-          const cfg = gnewsSources[i];
+        for (let i = 0; i < bingSources.length; i++) {
+          const cfg = bingSources[i];
           if (i > 0 && fetchFn === fetch) {
-            await new Promise((resolve) => setTimeout(resolve, 600));
+            await new Promise((resolve) => setTimeout(resolve, 400));
           }
           const checkedAt = new Date().toISOString();
           try {

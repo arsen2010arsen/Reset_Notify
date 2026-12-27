@@ -99,11 +99,27 @@ export const STATUS_RSS_SOURCES: readonly RssFeedConfig[] = [
 
 export const GOOGLE_NEWS_RSS_SOURCES: readonly RssFeedConfig[] = [
   {
-    id: "gnews:antigravity",
-    url: "https://news.google.com/rss/search?q=(%22Google+Antigravity%22+OR+Antigravity+OR+%22Varun+Mohan%22)+(quota+OR+limit+OR+reset+OR+holiday+OR+surprise+OR+2x)+when:1d&hl=en-US&gl=US&ceid=US:en",
-    label: "Google News — Antigravity",
+    id: "bing:antigravity",
+    url: "https://www.bing.com/news/search?q=Antigravity+(reset+OR+quota+OR+limit+OR+holiday+OR+surprise)&format=rss&mkt=en-US",
+    label: "Bing News — Antigravity",
     kind: "rss",
     product: "Antigravity",
+    highTrustOfficial: false,
+  },
+  {
+    id: "bing:claude",
+    url: "https://www.bing.com/news/search?q=Claude+(reset+OR+%222x+usage%22+OR+%22usage+limit%22+OR+%22rate+limit%22)&format=rss&mkt=en-US",
+    label: "Bing News — Claude",
+    kind: "rss",
+    product: "Claude",
+    highTrustOfficial: false,
+  },
+  {
+    id: "bing:codex",
+    url: "https://www.bing.com/news/search?q=Codex+(reset+OR+%22usage+limit%22+OR+%22rate+limit%22+OR+banked)&format=rss&mkt=en-US",
+    label: "Bing News — Codex",
+    kind: "rss",
+    product: "Codex",
     highTrustOfficial: false,
   },
   {
@@ -121,19 +137,17 @@ export const GOOGLE_NEWS_RSS_SOURCES: readonly RssFeedConfig[] = [
     highTrustOfficial: false,
   },
   {
-    id: "gnews:claude",
-    url: "https://news.google.com/rss/search?q=(Claude+OR+%22Claude+Code%22+OR+Anthropic)+(reset+OR+%222x+usage%22+OR+%22usage+limit%22+OR+%22rate+limit%22)+when:1d&hl=en-US&gl=US&ceid=US:en",
-    label: "Google News — Claude",
+    id: "rss:techcrunch-ai",
+    url: "https://techcrunch.com/category/artificial-intelligence/feed/",
+    label: "TechCrunch AI",
     kind: "rss",
-    product: "Claude",
     highTrustOfficial: false,
   },
   {
-    id: "gnews:codex",
-    url: "https://news.google.com/rss/search?q=(%22OpenAI+Codex%22+OR+Codex)+(reset+OR+%22usage+limit%22+OR+%22rate+limit%22+OR+banked+OR+2x)+when:1d&hl=en-US&gl=US&ceid=US:en",
-    label: "Google News — Codex",
+    id: "rss:xda",
+    url: "https://www.xda-developers.com/feed/",
+    label: "XDA Developers",
     kind: "rss",
-    product: "Codex",
     highTrustOfficial: false,
   },
 ];

@@ -37,20 +37,22 @@ describe("runMonitorCycle integration", () => {
         url.includes("status.claude.com") ||
         url.includes("status.openai.com") ||
         url.includes("9to5google.com") ||
-        url.includes("testingcatalog.com")
+        url.includes("testingcatalog.com") ||
+        url.includes("techcrunch.com") ||
+        url.includes("xda-developers.com")
       ) {
         return new Response("<rss><channel></channel></rss>", { status: 200 });
       }
 
-      // Google News RSS (reports the exact same Claude holiday reset!)
-      if (url.includes("news.google.com/rss/search")) {
+      // Bing News RSS (reports the exact same Claude holiday reset!)
+      if (url.includes("bing.com/news/search")) {
         if (url.includes("Claude")) {
           return new Response(
             `<rss><channel><item>
               <title>Anthropic gives Claude users a free holiday limit reset and 2x usage</title>
-              <link>https://news.google.com/rss/articles/dup-claude</link>
+              <link>https://www.bing.com/news/apiclick.aspx?ref=FexRss&amp;url=https%3A%2F%2Fnotebookcheck.net%2Fclaude-reset</link>
               <pubDate>Sat, 26 Dec 2026 21:30:00 GMT</pubDate>
-              <source>Notebookcheck</source>
+              <News:Source>Notebookcheck</News:Source>
             </item></channel></rss>`,
             { status: 200 },
           );

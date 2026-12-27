@@ -106,7 +106,7 @@ export function formatSourcesHtml(): string {
     "",
     `<b>Bluesky X-дзеркала (кожні 10 хв):</b> ${BLUESKY_MIRROR_SOURCES.length}`,
     `<b>Офіційні Status RSS (кожні 10 хв):</b> ${STATUS_RSS_SOURCES.length}`,
-    `<b>Новинні RSS (Google News, 9to5Google, TestingCatalog — кожні 30 хв):</b> ${GOOGLE_NEWS_RSS_SOURCES.length}`,
+    `<b>Новинні RSS (Bing News, 9to5Google, TestingCatalog, TechCrunch, XDA — кожні 30 хв):</b> ${GOOGLE_NEWS_RSS_SOURCES.length}`,
     "<b>AI-фільтр і переказ:</b> Gemini 3.5 Flash-Lite (Free Tier)",
   ];
   return lines.join("\n");
