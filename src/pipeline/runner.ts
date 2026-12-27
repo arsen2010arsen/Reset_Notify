@@ -119,7 +119,49 @@ export async function runMonitorCycle(
   }
 
   if (mode === "search" || mode === "all") {
-    for (const cfg of GOOGLE_NEWS_RSS_SOURCES) {
+    const gnewsSources = GOOGLE_NEWS_RSS_SOURCES.filter((c) =>
+      c.id.startsWith("gnews:"),
+    );
+    const otherRssSources = GOOGLE_NEWS_RSS_SOURCES.filter(
+      (c) => !c.id.startsWith("gnews:"),
+    );
+
+    // Fetch Google News RSS sequentially with brief pacing to avoid HTTP 429 burst limits
+    tasks.push(
+      (async () => {
+        for (let i = 0; i < gnewsSources.length; i++) {
+          const cfg = gnewsSources[i];
+          if (i > 0 && fetchFn === fetch) {
+            await new Promise((resolve) => setTimeout(resolve, 600));
+          }
+          const checkedAt = new Date().toISOString();
+          try {
+            const items = await fetchRssFeed(cfg, maxAgeHours, fetchFn);
+            allItems.push(...items);
+            sourceHealth.push({
+              sourceId: cfg.id,
+              kind: cfg.kind,
+              ok: true,
+              fetched: items.length,
+              checkedAt,
+            });
+          } catch (error) {
+            const msg = error instanceof Error ? error.message : String(error);
+            errors.push(`${cfg.id}: ${msg}`);
+            sourceHealth.push({
+              sourceId: cfg.id,
+              kind: cfg.kind,
+              ok: false,
+              fetched: 0,
+              error: msg,
+              checkedAt,
+            });
+          }
+        }
+      })(),
+    );
+
+    for (const cfg of otherRssSources) {
       tasks.push(
         (async () => {
           const checkedAt = new Date().toISOString();

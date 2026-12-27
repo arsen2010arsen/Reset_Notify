@@ -100,16 +100,8 @@ export const STATUS_RSS_SOURCES: readonly RssFeedConfig[] = [
 export const GOOGLE_NEWS_RSS_SOURCES: readonly RssFeedConfig[] = [
   {
     id: "gnews:antigravity",
-    url: "https://news.google.com/rss/search?q=(%22Google+Antigravity%22+OR+Antigravity)+(quota+OR+limit+OR+reset+OR+holiday+OR+2x)+when:1d&hl=en-US&gl=US&ceid=US:en",
+    url: "https://news.google.com/rss/search?q=(%22Google+Antigravity%22+OR+Antigravity+OR+%22Varun+Mohan%22)+(quota+OR+limit+OR+reset+OR+holiday+OR+surprise+OR+2x)+when:1d&hl=en-US&gl=US&ceid=US:en",
     label: "Google News — Antigravity",
-    kind: "rss",
-    product: "Antigravity",
-    highTrustOfficial: false,
-  },
-  {
-    id: "gnews:antigravity-devs",
-    url: "https://news.google.com/rss/search?q=(%22antigravity%22+OR+%22Varun+Mohan%22)+(reset+OR+quota+OR+limit+OR+surprise+OR+bonus)+when:1d&hl=en-US&gl=US&ceid=US:en",
-    label: "Google News — Antigravity Devs",
     kind: "rss",
     product: "Antigravity",
     highTrustOfficial: false,
