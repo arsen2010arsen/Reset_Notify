@@ -65,6 +65,24 @@ describe("prefilterItem", () => {
         author: "@thsottiaux",
         text: "How about I reset every single day for a few days. Also, merry Christmas.",
       }),
+      makeItem({
+        sourceId: "bsky:trq212",
+        productHint: "Claude",
+        author: "@trq212",
+        text: "Just refreshed everyone's weekly quota for Claude Code.",
+      }),
+      makeItem({
+        sourceId: "bsky:thsottiaux",
+        productHint: "Codex",
+        author: "@thsottiaux",
+        text: "We're clearing everyone's Codex usage windows on Dec 28 at 10am PT.",
+      }),
+      makeItem({
+        sourceId: "bsky:thsottiaux",
+        productHint: "Codex",
+        author: "@thsottiaux",
+        text: "Just gave all Plus and Pro users a fresh quota!",
+      }),
     ];
 
     for (const item of cases) {

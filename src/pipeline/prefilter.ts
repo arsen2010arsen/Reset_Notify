@@ -16,10 +16,10 @@ const STRONG_SPECIAL_PHRASES = [
 ];
 
 const WEAK_RESET_ACTION =
-  /\b(reset|resets|resetting|refill|refilled|replenish|replenished|2x|double|doubled|boost|bonus|banked)\b/i;
+  /\b(reset|resets|resetting|refill|refilled|replenish|replenished|refresh|refreshed|refreshing|fresh|clear|cleared|clearing|wipe|wiped|wiping|lift|lifted|lifting|extra|increase|increased|raise|raising|top-?up|2x|3x|double|doubled|doubling|boost|bonus|banked)\b/i;
 
 const LIMIT_DOMAIN_WORD =
-  /\b(quota|quotas|rate\s*limit|usage\s*limit|usage\s*cap|weekly\s*limit|5-?hour|limit|limits|usage)\b/i;
+  /\b(quota|quotas|rate\s*limit|usage\s*limit|usage\s*cap|usage\s*window|usage\s*windows|weekly\s*limit|5-?hour|limit|limits|usage)\b/i;
 
 const PRODUCT_KEYWORDS: Record<Product, RegExp> = {
   Antigravity: /\b(antigravity|_mohansolo|mohansolo|varun\s+mohan)\b/i,

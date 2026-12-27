@@ -100,7 +100,7 @@ export const STATUS_RSS_SOURCES: readonly RssFeedConfig[] = [
 export const GOOGLE_NEWS_RSS_SOURCES: readonly RssFeedConfig[] = [
   {
     id: "bing:antigravity",
-    url: "https://www.bing.com/news/search?q=Antigravity+(reset+OR+quota+OR+limit+OR+holiday+OR+surprise)&format=rss&mkt=en-US",
+    url: "https://www.bing.com/news/search?q=Antigravity+(reset+OR+quota+OR+limit+OR+holiday+OR+surprise)&format=rss&mkt=en-US&qft=sortbydate%3d%221%22",
     label: "Bing News — Antigravity",
     kind: "rss",
     product: "Antigravity",
@@ -108,7 +108,7 @@ export const GOOGLE_NEWS_RSS_SOURCES: readonly RssFeedConfig[] = [
   },
   {
     id: "bing:claude",
-    url: "https://www.bing.com/news/search?q=Claude+(reset+OR+%222x+usage%22+OR+%22usage+limit%22+OR+%22rate+limit%22)&format=rss&mkt=en-US",
+    url: "https://www.bing.com/news/search?q=Claude+(reset+OR+%222x+usage%22+OR+%22usage+limit%22+OR+%22rate+limit%22)&format=rss&mkt=en-US&qft=sortbydate%3d%221%22",
     label: "Bing News — Claude",
     kind: "rss",
     product: "Claude",
@@ -116,7 +116,7 @@ export const GOOGLE_NEWS_RSS_SOURCES: readonly RssFeedConfig[] = [
   },
   {
     id: "bing:codex",
-    url: "https://www.bing.com/news/search?q=Codex+(reset+OR+%22usage+limit%22+OR+%22rate+limit%22+OR+banked)&format=rss&mkt=en-US",
+    url: "https://www.bing.com/news/search?q=Codex+(reset+OR+%22usage+limit%22+OR+%22rate+limit%22+OR+banked)&format=rss&mkt=en-US&qft=sortbydate%3d%221%22",
     label: "Bing News — Codex",
     kind: "rss",
     product: "Codex",
