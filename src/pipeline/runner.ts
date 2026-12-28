@@ -23,7 +23,8 @@ import {
   classifyItemWithGemini,
   ClassifierUnavailableError,
 } from "./classifier.js";
-import { prefilterItem } from "./prefilter.js";
+import { trackSourceHealth } from "./health.js";
+import { classifyRank, prefilterItem } from "./prefilter.js";
 
 const MAX_CLASSIFY_PER_CYCLE = 5;
 const MAX_ALERTS_PER_CYCLE = 3;
@@ -257,13 +258,14 @@ export async function runMonitorCycle(
 
   await Promise.all(tasks);
 
-  // Process high-trust official posts first so they win cross-source event deduplication over news articles
-  allItems.sort((a, b) => {
-    if (a.highTrustOfficial !== b.highTrustOfficial) {
-      return a.highTrustOfficial ? -1 : 1;
-    }
-    return Date.parse(b.publishedAt) - Date.parse(a.publishedAt);
-  });
+  // Only a few posts are classified per cycle, so likely announcements go first.
+  // Official posts still beat news articles in cross-source deduplication.
+  allItems.sort(
+    (a, b) =>
+      classifyRank(a) - classifyRank(b) ||
+      Number(b.highTrustOfficial) - Number(a.highTrustOfficial) ||
+      Date.parse(b.publishedAt) - Date.parse(a.publishedAt),
+  );
 
   const store = new StateStore(env.STATE_KV);
   const [seenList, seenEvents, initialSubscribers] = await Promise.all([
@@ -461,10 +463,31 @@ export async function runMonitorCycle(
       ...GOOGLE_NEWS_RSS_SOURCES.map((s) => s.id),
       ...(enableGeminiSearch ? ["gemini:search"] : []),
     ]);
+    const previous = (await store.loadMeta()).sources;
+    const health = trackSourceHealth(previous, sourceHealth, nowMs);
+    let checked = health.sources;
+    if (health.notice && env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) {
+      try {
+        await sendTelegramMessage(env.TELEGRAM_BOT_TOKEN, env.TELEGRAM_CHAT_ID, health.notice, fetchFn);
+      } catch (error) {
+        console.error(
+          JSON.stringify({
+            message: "failed to send source health notice",
+            error: error instanceof Error ? error.message : String(error),
+          }),
+        );
+        // Not delivered: forget the "reported" marks so the next cycle tries again
+        checked = checked.map((s) => ({
+          ...s,
+          failureReported: previous[s.sourceId]?.failureReported,
+          silenceReported: previous[s.sourceId]?.silenceReported,
+        }));
+      }
+    }
     await store.updateMeta({
       mode,
       runAt: startedAt,
-      sourceHealth,
+      sourceHealth: checked,
       newAlerts: sentAlerts,
       activeSourceIds,
     });
@@ -482,6 +505,8 @@ export async function runMonitorCycle(
       alertsSent: sentAlerts.length,
       skippedDuplicateEvents,
       errorCount: errors.length,
+      // Without the text a bad cycle cannot be diagnosed later
+      errors: errors.slice(0, 8).map((e) => e.slice(0, 160)),
     }),
   );
 

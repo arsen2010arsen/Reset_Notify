@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { BLUESKY_MIRROR_SOURCES, STATUS_RSS_SOURCES } from "../src/config/sources.js";
 import { buildEventKey, classifyItemWithGemini } from "../src/pipeline/classifier.js";
+import { trackSourceHealth } from "../src/pipeline/health.js";
 import { prefilterItem } from "../src/pipeline/prefilter.js";
 import { runMonitorCycle } from "../src/pipeline/runner.js";
 import { parseBlueskyFeed } from "../src/sources/bluesky.js";
@@ -188,5 +189,121 @@ describe("malformed model answers", () => {
     const alert = await classifyItemWithGemini(item, "k", "m", async () => reply(broken));
     expect(alert?.titleUk).toBe("Позаплановий скид лімітів");
     expect(alert?.statusUk).toBe("Вже діє");
+  });
+});
+
+describe("mirror feed edge cases", () => {
+  const lead = BLUESKY_MIRROR_SOURCES.find((s) => s.id === "bsky:claudedevs")!;
+  const entry = (rkey: string, record: object, extra: object = {}, postExtra: object = {}) => ({
+    ...extra,
+    post: {
+      uri: `at://did:plc:x/app.bsky.feed.post/${rkey}`,
+      indexedAt: "2026-12-27T01:00:00.000Z",
+      record: { createdAt: "2026-12-27T01:00:00.000Z", ...record },
+      ...postExtra,
+    },
+  });
+  const parse = (e: object) => parseBlueskyFeed({ feed: [e] }, lead, 24, nowMs)[0];
+
+  it("does not trust a repost of someone else", () => {
+    const item = parse(entry("a", { text: "I reset my limits" }, { reason: {} }, { author: { handle: "random.bsky.social" } }));
+    expect(item.highTrustOfficial).toBe(false);
+    expect(item.classifyAll).toBeFalsy();
+    expect(item.text.startsWith("Repost of @random.bsky.social:")).toBe(true);
+  });
+
+  it("keeps the parent of a reply apart from the post text", () => {
+    const item = parse(entry("b", { text: "Done." }, { reply: { parent: { record: { text: "Reset us please" } } } }));
+    expect(item.text).toBe("Done.");
+    expect(item.replyTo).toBe("Reset us please");
+  });
+
+  it("reads a quote that comes with media", () => {
+    const item = parse(entry("c", { text: "This." }, {}, { embed: { record: { record: { value: { text: "Limits reset" } } } } }));
+    expect(item.text).toContain("Quoted: Limits reset");
+  });
+
+  it("links to the mirror post when the only tweet link is someone else's", () => {
+    const item = parse(entry("d", { text: "look https://x.com/other/status/1" }));
+    expect(item.url).toBe(`https://bsky.app/profile/${lead.handle}/post/d`);
+  });
+
+  it("ignores a non-tweet link and clips long fields from the model", async () => {
+    const answer = {
+      isRelevant: true, product: "Claude", eventType: "unplanned_reset", titleUk: "Скид лімітів",
+      statusUk: "Вже діє", summaryUk: "а".repeat(5000), originalPostUrl: "https://evil.example/claim",
+    };
+    const alert = await classifyItemWithGemini(
+      { id: "n", sourceId: "bing:claude", sourceKind: "rss", author: "News", text: "Claude reset", url: "https://news.example/a", publishedAt: "2026-12-27T01:00:00.000Z", highTrustOfficial: false },
+      "k",
+      "m",
+      async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(answer) }] } }] })),
+    );
+    expect(alert?.postUrl).toBe("https://news.example/a");
+    expect(alert?.summaryUk.length).toBe(400);
+  });
+});
+
+describe("broken source notices", () => {
+  const failing = { sourceId: "bsky:claudedevs", kind: "bluesky" as const, ok: false, fetched: 0, error: "HTTP 502", checkedAt: "" };
+  const working = { ...failing, ok: true, error: undefined, latestPostAt: "2026-12-27T01:00:00.000Z" };
+  const step = (prev: ReturnType<typeof trackSourceHealth> | null, current: typeof failing | typeof working, minutes: number) =>
+    trackSourceHealth(
+      Object.fromEntries((prev?.sources ?? []).map((s) => [s.sourceId, s])),
+      [current],
+      nowMs + minutes * 60_000,
+    );
+
+  it("speaks once after an hour of failures and again on recovery", () => {
+    const start = step(null, failing, 0);
+    const half = step(start, failing, 30);
+    const hour = step(half, failing, 60);
+    const later = step(hour, failing, 70);
+    const back = step(later, working, 80);
+    expect([start.notice, half.notice, later.notice]).toEqual([null, null, null]);
+    expect(hour.notice).toContain("bsky:claudedevs");
+    expect(back.notice).toContain("Знову працюють");
+    expect(step(back, working, 90).notice).toBeNull();
+  });
+
+  it("stays quiet about a short glitch", () => {
+    const glitch = step(null, failing, 0);
+    expect(step(glitch, working, 10).notice).toBeNull();
+  });
+
+  it("reports a mirror that stopped copying, but not a quiet tracker", () => {
+    const old = { ...working, latestPostAt: "2026-12-10T00:00:00.000Z" };
+    const first = step(null, old, 0);
+    expect(first.notice).toContain("7 днів");
+    expect(step(first, old, 10).notice).toBeNull();
+    expect(step(null, { ...old, sourceId: "tracker:claude-reset" }, 0).notice).toBeNull();
+  });
+
+  it("sends the notice to the admin only, and retries if Telegram refuses", async () => {
+    await env.STATE_KV.put("meta:status", JSON.stringify({ totalAlertsSent: 0, recentAlerts: [], sources: {} }));
+    let telegramUp = false;
+    const messages: Array<{ chat_id: string; text: string }> = [];
+    const mockFetch: typeof fetch = async (input, init) => {
+      const url = String(input);
+      if (url.includes("claudedevs")) return new Response("boom", { status: 502 });
+      if (url.includes("public.api.bsky.app")) return Response.json({ feed: [] });
+      if (url.includes("status.")) return new Response("<rss></rss>");
+      if (!telegramUp) return new Response("oops", { status: 500 });
+      messages.push(JSON.parse(String(init?.body)));
+      return Response.json({ ok: true });
+    };
+    const testEnv: Env = { ...env, TELEGRAM_BOT_TOKEN: "t", TELEGRAM_CHAT_ID: "42" };
+    const run = (minutes: number) =>
+      runMonitorCycle(testEnv, "fast", { fetchFn: mockFetch, nowMs: nowMs + minutes * 60_000 });
+
+    await run(0);
+    await run(60);
+    expect(messages).toHaveLength(0);
+    telegramUp = true;
+    await run(70);
+    await run(80);
+    expect(messages).toHaveLength(1);
+    expect(messages[0].chat_id).toBe("42");
+    expect(messages[0].text).toContain("bsky:claudedevs");
   });
 });

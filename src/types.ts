@@ -22,6 +22,8 @@ export interface RawItem {
   publishedAt: string;
   highTrustOfficial: boolean;
   classifyAll?: boolean;
+  /** Text of the post this one answers: context for the classifier only. */
+  replyTo?: string;
 }
 
 export interface ClassifiedAlert {
@@ -47,6 +49,10 @@ export interface SourceHealth {
   error?: string;
   checkedAt: string;
   latestPostAt?: string;
+  /** Start of the current outage, and whether the admin was told about it. */
+  failingSince?: string;
+  failureReported?: boolean;
+  silenceReported?: boolean;
 }
 
 export interface SentAlertRecord {

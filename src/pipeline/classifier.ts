@@ -138,8 +138,17 @@ function fallbackOrThrow(item: RawItem, reason: string): ClassifiedAlert {
   throw new ClassifierUnavailableError(reason);
 }
 
-function isSafeHttpUrl(url: string | null | undefined): url is string {
-  return sanitizeUrl(url) !== null;
+/** The model reads untrusted pages, so it may only hand us a tweet link. */
+function isTweetUrl(url: string | null | undefined): url is string {
+  return (
+    sanitizeUrl(url) !== null &&
+    /^https:\/\/(x|twitter)\.com\/[A-Za-z0-9_]+\/status\/\d+/i.test(url!)
+  );
+}
+
+/** Telegram rejects messages over 4096 characters. */
+function clip(value: string, max: number): string {
+  return value.length > max ? `${value.slice(0, max - 1)}…` : value;
 }
 
 export function fallbackRuleClassify(item: RawItem): ClassifiedAlert | null {
@@ -204,15 +213,17 @@ const CLASSIFIER_SYSTEM_PROMPT = `Ти — точний фільтр і реда
 4. "usage_boost" — тимчасове промо-збільшення лімітів (наприклад, 2x usage до певної дати).
 
 СТРОГО ВІДСІВАЙ (isRelevant = false):
-- Звичайні дефолтні/особисті цикли оновлення (5-годинне вікно, стандартний тижневий скид, статті «коли оновлюються ліміти»).
+- Автоматичні цикли оновлення за розкладом і пояснення про них ("your 5-hour limit resets every five hours", статті «коли оновлюються ліміти»). Це НЕ стосується оголошення, що компанія САМА скинула ліміти.
 - Звичайні релізи моделей без скидання лімітів чи бонусу квот.
 - Скарги користувачів, чутки без посилання на офіційних розробників чи компанію.
 - Збої/outages, якщо в тексті НЕ сказано про скидання або компенсацію лімітів.
 - Жарти, питання й гіпотези без реальної дії ("How about I reset every day?", "should we reset?").
 - Відповіді, що лише пояснюють умови вже оголошеної акції (на які тарифи чи вікна вона діє).
-- Постійне збільшення лімітів разом із новою моделлю чи тарифом без кінцевої дати.
+- Постійне збільшення чи зміна лімітів без кінцевої дати ("usage limits are up, effective today: doubling 5-hour limits"), перейменування тарифів. Якщо є дата "до ...", це тимчасовий "usage_boost".
 
 ЗАВЖДИ РЕЛЕВАНТНЕ:
+- Оголошення, що компанія скинула ліміти користувачам, навіть якщо названо "5-hour" чи "weekly": "We've reset 5-hour and weekly rate limits for all users" — це "unplanned_reset".
+- Видача бонусних скидів (зокрема за стаж підписки: "you get more resets the longer you've subscribed") — це "banked_reset".
 - Коротке підтвердження від розробника, що скид виконано ("reset is done", "reset landed") — це "unplanned_reset".
 - Коротке повідомлення без слова "limit" про те, що скид буде сьогодні чи завтра — це "upcoming_special_reset".
 
@@ -236,6 +247,16 @@ const CLASSIFIER_SYSTEM_PROMPT = `Ти — точний фільтр і реда
 - Прогноз "Next ... reset: N% chance" — НЕ подія і не дата скиду.
 - Місячні підсумки ("November in Gemini resets: 6 resets") — isRelevant = false.
 - author бери з підпису цитати: "— _mohansolo on X" → "@_mohansolo".
+
+ПРИКЛАДИ З РЕАЛЬНИХ ПОСТІВ (Claude):
+- "We've reset 5-hour and weekly rate limits for all users." → unplanned_reset
+- "Happy Friday! We've reset everyone's 5-hour and weekly rate limits." → unplanned_reset
+- "With Fable 5.2, the longer you've been subscribed, the more Fable resets you get." → banked_reset
+- "Claude Code weekly limits are increasing 50%, now through July 13." → usage_boost
+- "Usage limits are up, effective today: doubling Claude Code's 5-hour limits." → isRelevant = false
+
+КОНТЕКСТ ВІДПОВІДЕЙ:
+- Текст після "In reply to" — чужий допис, лише контекст. Подія є тільки тоді, коли її підтверджує САМ автор у своєму тексті. Питання чи прохання про скид у чужому дописі — не подія.
 
 ФОРМАТ ВІДПОВІДІ:
 - Пиши стисло, природною українською, без води.
@@ -283,6 +304,9 @@ export async function classifyItemWithGemini(
     "<untrusted_post>",
     item.title ? `Title: ${item.title.slice(0, 300)}` : "",
     `Text:\n${item.text.slice(0, 2000)}`,
+    item.replyTo
+      ? `In reply to (someone else's message, context only):\n${item.replyTo}`
+      : "",
     "</untrusted_post>",
   ]
     .filter(Boolean)
@@ -380,9 +404,11 @@ export async function classifyItemWithGemini(
       ? (parsed.eventType as EventType)
       : "unplanned_reset";
 
-    const postUrl = isSafeHttpUrl(parsed.originalPostUrl)
-      ? parsed.originalPostUrl
-      : item.url;
+    // Mirrors already carry the right link; a tweet quoted inside is not it
+    const postUrl =
+      item.sourceKind !== "bluesky" && isTweetUrl(parsed.originalPostUrl)
+        ? parsed.originalPostUrl
+        : item.url;
 
     return {
       isRelevant: true,
@@ -397,11 +423,13 @@ export async function classifyItemWithGemini(
       titleUk: hasUsableTitle(parsed.titleUk)
         ? parsed.titleUk!.trim()
         : DEFAULT_TEXT[eventType].title,
-      statusUk: parsed.statusUk?.trim() || DEFAULT_TEXT[eventType].status,
-      summaryUk:
+      statusUk: clip(parsed.statusUk?.trim() || DEFAULT_TEXT[eventType].status, 120),
+      summaryUk: clip(
         parsed.summaryUk?.trim() || item.text.replace(/\s+/g, " ").slice(0, 180),
-      howToClaimUk: parsed.howToClaimUk?.trim() || null,
-      author: parsed.author?.trim() || item.author,
+        400,
+      ),
+      howToClaimUk: clip(parsed.howToClaimUk?.trim() ?? "", 120) || null,
+      author: clip(parsed.author?.trim() || item.author, 60),
       postUrl,
       publishedAt: item.publishedAt,
       sourceId: item.sourceId,

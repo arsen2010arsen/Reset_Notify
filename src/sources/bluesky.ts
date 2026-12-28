@@ -2,7 +2,8 @@ import type { BlueskyMirrorConfig } from "../config/sources.js";
 import { readBoundedText, sanitizeUrl } from "../security/guard.js";
 import type { RawItem } from "../types.js";
 
-const MAX_BSKY_RESPONSE_BYTES = 256 * 1024;
+// A truncated feed is unreadable JSON, and a busy account already takes 150 KB
+const MAX_BSKY_RESPONSE_BYTES = 768 * 1024;
 // Mirrors can lag by a day or two; older originals are history, not news
 const MAX_ORIGINAL_AGE_HOURS = 72;
 
@@ -32,9 +33,13 @@ interface BskyRecord {
 }
 
 interface BskyFeedItem {
+  /** Present on reposts */
+  reason?: unknown;
+  reply?: { parent?: { record?: { text?: string } } };
   post?: {
     uri?: string;
     indexedAt?: string;
+    author?: { handle?: string };
     record?: BskyRecord;
     embed?: {
       external?: {
@@ -45,6 +50,12 @@ interface BskyFeedItem {
       record?: {
         value?: {
           text?: string;
+        };
+        // quote with media nests the quoted post one level deeper
+        record?: {
+          value?: {
+            text?: string;
+          };
         };
       };
     };
@@ -58,29 +69,24 @@ interface BskyAuthorFeedResponse {
 const X_STATUS_URL_RE =
   /https?:\/\/(?:x\.com|twitter\.com)\/[A-Za-z0-9_]+\/status\/\d+/i;
 
-function extractXStatusUrl(record: BskyRecord, postEmbed?: BskyFeedItem["post"]): string | null {
-  if (record.facets) {
-    for (const facet of record.facets) {
-      for (const feature of facet.features ?? []) {
-        if (feature.uri && X_STATUS_URL_RE.test(feature.uri)) {
-          return feature.uri;
-        }
-      }
-    }
-  }
-
-  const externalUri =
-    record.embed?.external?.uri ?? postEmbed?.embed?.external?.uri;
-  if (externalUri && X_STATUS_URL_RE.test(externalUri)) {
-    return externalUri;
-  }
-
-  if (record.text) {
-    const match = record.text.match(X_STATUS_URL_RE);
-    if (match) return match[0];
-  }
-
-  return null;
+/** Links to other people's tweets are references, not the announcement itself. */
+function extractXStatusUrl(
+  record: BskyRecord,
+  xHandle: string,
+  postEmbed?: BskyFeedItem["post"],
+): string | null {
+  const own = `/${xHandle.replace(/^@/, "").toLowerCase()}/status/`;
+  const candidates = [
+    ...(record.facets ?? []).flatMap((f) => (f.features ?? []).map((x) => x.uri)),
+    record.embed?.external?.uri ?? postEmbed?.embed?.external?.uri,
+    record.text?.match(X_STATUS_URL_RE)?.[0],
+  ];
+  return (
+    candidates.find(
+      (uri): uri is string =>
+        Boolean(uri && X_STATUS_URL_RE.test(uri) && uri.toLowerCase().includes(own)),
+    ) ?? null
+  );
 }
 
 function extractRkey(atUri: string): string | null {
@@ -116,7 +122,12 @@ export function parseBlueskyFeed(
     const rkey = extractRkey(post.uri);
     if (!rkey) continue;
 
+    // Someone else's post shared by the account does not speak for it
+    const author = post.author?.handle;
+    const foreign = Boolean(entry.reason && author && author !== config.handle);
+
     const parts: string[] = [];
+    if (foreign) parts.push(`Repost of @${author}:`);
     if (record.text?.trim()) parts.push(record.text.trim());
 
     const ext = record.embed?.external ?? post.embed?.external;
@@ -124,13 +135,15 @@ export function parseBlueskyFeed(
     if (ext?.description?.trim()) parts.push(ext.description.trim());
 
     const quotedText =
-      record.embed?.record?.value?.text ?? post.embed?.record?.value?.text;
+      record.embed?.record?.value?.text ??
+      post.embed?.record?.value?.text ??
+      post.embed?.record?.record?.value?.text;
     if (quotedText?.trim()) parts.push(`Quoted: ${quotedText.trim()}`);
 
     const text = parts.join("\n");
     if (!text) continue;
 
-    const xUrl = extractXStatusUrl(record, post);
+    const xUrl = extractXStatusUrl(record, config.xHandle, post);
     const url =
       sanitizeUrl(xUrl) ??
       `https://bsky.app/profile/${config.handle}/post/${rkey}`;
@@ -144,8 +157,9 @@ export function parseBlueskyFeed(
       text,
       url,
       publishedAt: new Date(publishedMs).toISOString(),
-      highTrustOfficial: config.highTrustOfficial,
-      classifyAll: config.classifyAll,
+      highTrustOfficial: config.highTrustOfficial && !foreign,
+      classifyAll: config.classifyAll && !foreign,
+      replyTo: entry.reply?.parent?.record?.text?.trim().slice(0, 300) || undefined,
     });
   }
 

@@ -62,6 +62,13 @@ const OFFICIAL_SIGNAL_RE =
 const NON_LIMIT_RESET_NOISE =
   /\b(git\s+reset|hard\s+reset|soft\s+reset|password\s+reset|factory\s+reset|reset\s+your\s+password|reset\s+the\s+context|context\s+reset)\b/i;
 
+/** Lead posts and trackers that talk about limits go to the classifier first. */
+export function classifyRank(item: RawItem): number {
+  const signal = OFFICIAL_SIGNAL_RE.test(item.text);
+  if (item.sourceId.startsWith("tracker:") || (item.highTrustOfficial && signal)) return 0;
+  return item.highTrustOfficial ? 1 : 2;
+}
+
 export function prefilterItem(item: RawItem): PrefilterResult {
   const haystack = `${item.title ?? ""}\n${item.text}`.trim();
   if (!haystack) {

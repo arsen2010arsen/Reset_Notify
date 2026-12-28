@@ -11,7 +11,7 @@ import type {
   MonitorCycleSummary,
 } from "../types.js";
 
-const SILENT_MS = 7 * 24 * 3600_000;
+export const SILENT_MS = 7 * 24 * 3600_000;
 
 export function escapeHtml(input: string): string {
   return input

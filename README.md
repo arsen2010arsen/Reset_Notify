@@ -14,6 +14,7 @@
 
 1. **Bluesky X-дзеркала (`*/10 * * * *`)** — миттєві дзеркала офіційних акаунтів (`@ClaudeDevs`, `@bcherny`, `@trq212`, `@AnthropicAI`, `@thsottiaux`, `@OpenAI`, `@sama`).
    **Трекери скидів** — `gemini-resets.com` і `claude-reset.com` у Bluesky: незалежні сторінки, що цитують `@_mohansolo` та оголошення Claude, для яких прямих дзеркал немає.
+   Якщо джерело не відповідає понад годину або дзеркало 7 днів не дає нових постів, адмін отримує повідомлення в Telegram.
 2. **Офіційні Status RSS (`*/10 * * * *`)** — `status.claude.com`, `status.openai.com`.
 3. **Новинні RSS (`5,35 * * * *`)** — Bing News RSS + 9to5Google + TestingCatalog + TechCrunch AI + XDA для Antigravity, Claude і Codex.
 4. **AI-класифікатор і короткий переказ (`Gemini 3.5 Flash-Lite`, Free Tier)** — відсіює шум і формує стислі звіти українською з точними датами та київським часом. *(Опціональний `gemini:search` grounding можна увімкнути через `ENABLE_GEMINI_SEARCH: "true"` для платних Gemini-проєктів.)*
