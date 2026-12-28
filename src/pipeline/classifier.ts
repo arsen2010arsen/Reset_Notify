@@ -231,6 +231,12 @@ const CLASSIFIER_SYSTEM_PROMPT = `Ти — точний фільтр і реда
 - "How about I reset every single day for a few days." → isRelevant = false
 - "Was stuck, got through" → isRelevant = false
 
+ТРЕКЕРИ (gemini-resets.com, claude-reset.com):
+- Це незалежні сторінки, що цитують оголошення розробників. "usage limits just reset" із цитатою — реальна подія.
+- Прогноз "Next ... reset: N% chance" — НЕ подія і не дата скиду.
+- Місячні підсумки ("November in Gemini resets: 6 resets") — isRelevant = false.
+- author бери з підпису цитати: "— _mohansolo on X" → "@_mohansolo".
+
 ФОРМАТ ВІДПОВІДІ:
 - Пиши стисло, природною українською, без води.
 - titleUk: короткий заголовок 3–5 слів (наприклад: "Позаплановий скид лімітів", "Тимчасові 2x ліміти", "Святковий скид квот").

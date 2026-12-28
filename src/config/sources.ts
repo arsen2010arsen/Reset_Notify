@@ -8,6 +8,8 @@ export interface BlueskyMirrorConfig {
   highTrustOfficial: boolean;
   /** Announces resets in riddles: every post goes to the classifier. */
   classifyAll?: boolean;
+  /** Independent reset tracker that quotes X accounts which have no mirror. */
+  tracker?: boolean;
 }
 
 export interface RssFeedConfig {
@@ -82,6 +84,23 @@ export const BLUESKY_MIRROR_SOURCES: readonly BlueskyMirrorConfig[] = [
     xHandle: "@sama",
     product: "Codex",
     highTrustOfficial: true,
+  },
+  // Trackers: @_mohansolo and @claudeai have no mirror of their own
+  {
+    id: "tracker:gemini-resets",
+    handle: "gemini-resets.com",
+    xHandle: "gemini-resets.com",
+    product: "Antigravity",
+    highTrustOfficial: false,
+    tracker: true,
+  },
+  {
+    id: "tracker:claude-reset",
+    handle: "claude-reset.com",
+    xHandle: "claude-reset.com",
+    product: "Claude",
+    highTrustOfficial: false,
+    tracker: true,
   },
 ];
 

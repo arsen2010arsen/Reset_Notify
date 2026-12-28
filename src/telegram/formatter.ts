@@ -96,7 +96,11 @@ export function formatStatusHtml(
   }
 
   const silent = sources.filter(
-    (s) => s.latestPostAt && Date.now() - Date.parse(s.latestPostAt) > SILENT_MS,
+    (s) =>
+      // Trackers post only when a reset happens, so silence is normal for them
+      !s.sourceId.startsWith("tracker:") &&
+      s.latestPostAt &&
+      Date.now() - Date.parse(s.latestPostAt) > SILENT_MS,
   );
   if (silent.length > 0) {
     lines.push("");
@@ -110,7 +114,9 @@ export function formatStatusHtml(
 }
 
 export function formatSourcesHtml(): string {
-  const mirrored = new Set(BLUESKY_MIRROR_SOURCES.map((s) => s.xHandle));
+  const mirrors = BLUESKY_MIRROR_SOURCES.filter((s) => !s.tracker);
+  const trackers = BLUESKY_MIRROR_SOURCES.filter((s) => s.tracker);
+  const mirrored = new Set(mirrors.map((s) => s.xHandle));
   const lines = ["📡 <b>Офіційні акаунти та джерела</b>"];
   for (const [product, accounts] of Object.entries(OFFICIAL_ACCOUNTS_BY_PRODUCT)) {
     const direct = accounts.filter((a) => mirrored.has(a));
@@ -120,12 +126,15 @@ export function formatSourcesHtml(): string {
       lines.push(`Напряму: ${direct.map(escapeHtml).join(", ")}`);
     }
     if (indirect.length > 0) {
-      lines.push(`Лише через новини: ${indirect.map(escapeHtml).join(", ")}`);
+      const tracker = trackers.find((t) => t.product === product);
+      const via = tracker ? `Через трекер ${tracker.handle} і новини` : "Лише через новини";
+      lines.push(`${via}: ${indirect.map(escapeHtml).join(", ")}`);
     }
   }
   lines.push(
     "",
-    `<b>Bluesky X-дзеркала (кожні 10 хв):</b> ${BLUESKY_MIRROR_SOURCES.length}`,
+    `<b>Bluesky X-дзеркала (кожні 10 хв):</b> ${mirrors.length}`,
+    `<b>Трекери скидів (кожні 10 хв):</b> ${trackers.length}`,
     `<b>Офіційні Status RSS (кожні 10 хв):</b> ${STATUS_RSS_SOURCES.length}`,
     `<b>Новинні RSS (Bing News, 9to5Google, TestingCatalog, TechCrunch, XDA — кожні 30 хв):</b> ${GOOGLE_NEWS_RSS_SOURCES.length}`,
     "<b>AI-фільтр і переказ:</b> Gemini 3.5 Flash-Lite (Free Tier)",
