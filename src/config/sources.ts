@@ -6,6 +6,8 @@ export interface BlueskyMirrorConfig {
   xHandle: string;
   product: Product;
   highTrustOfficial: boolean;
+  /** Announces resets in riddles: every post goes to the classifier. */
+  classifyAll?: boolean;
 }
 
 export interface RssFeedConfig {
@@ -25,6 +27,7 @@ export const BLUESKY_MIRROR_SOURCES: readonly BlueskyMirrorConfig[] = [
     xHandle: "@ClaudeDevs",
     product: "Claude",
     highTrustOfficial: true,
+    classifyAll: true,
   },
   {
     id: "bsky:bcherny",
@@ -32,6 +35,7 @@ export const BLUESKY_MIRROR_SOURCES: readonly BlueskyMirrorConfig[] = [
     xHandle: "@bcherny",
     product: "Claude",
     highTrustOfficial: true,
+    classifyAll: true,
   },
   {
     id: "bsky:trq212",
@@ -39,6 +43,7 @@ export const BLUESKY_MIRROR_SOURCES: readonly BlueskyMirrorConfig[] = [
     xHandle: "@trq212",
     product: "Claude",
     highTrustOfficial: true,
+    classifyAll: true,
   },
   {
     id: "bsky:anthropicai",
@@ -54,6 +59,7 @@ export const BLUESKY_MIRROR_SOURCES: readonly BlueskyMirrorConfig[] = [
     xHandle: "@thsottiaux",
     product: "Codex",
     highTrustOfficial: true,
+    classifyAll: true,
   },
   {
     id: "bsky:thsottiaux-eurosky",
@@ -61,6 +67,7 @@ export const BLUESKY_MIRROR_SOURCES: readonly BlueskyMirrorConfig[] = [
     xHandle: "@thsottiaux",
     product: "Codex",
     highTrustOfficial: true,
+    classifyAll: true,
   },
   {
     id: "bsky:openai",

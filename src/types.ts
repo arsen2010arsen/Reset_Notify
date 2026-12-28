@@ -21,6 +21,7 @@ export interface RawItem {
   url: string;
   publishedAt: string;
   highTrustOfficial: boolean;
+  classifyAll?: boolean;
 }
 
 export interface ClassifiedAlert {

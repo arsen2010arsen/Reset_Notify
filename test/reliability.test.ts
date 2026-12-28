@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { BLUESKY_MIRROR_SOURCES, STATUS_RSS_SOURCES } from "../src/config/sources.js";
-import { buildEventKey } from "../src/pipeline/classifier.js";
+import { buildEventKey, classifyItemWithGemini } from "../src/pipeline/classifier.js";
 import { prefilterItem } from "../src/pipeline/prefilter.js";
 import { runMonitorCycle } from "../src/pipeline/runner.js";
 import { parseBlueskyFeed } from "../src/sources/bluesky.js";
@@ -143,5 +143,50 @@ describe("no lost announcements", () => {
       `<rss><channel><item><title>Incident</title><link>https://status.claude.com/i/1</link><guid>g1</guid><pubDate>Sun, 27 Dec 2026 01:00:00 GMT</pubDate><description>${body}</description></item></channel></rss>`;
     const id = (body: string) => parseRssXml(xml(body), STATUS_RSS_SOURCES[0], 24, nowMs)[0].id;
     expect(id("Investigating")).not.toBe(id("Resolved. We have reset usage limits."));
+  });
+});
+
+describe("lead accounts", () => {
+  it("sends a riddle without any limit word to the classifier", () => {
+    const items = parseBlueskyFeed(
+      { feed: [post("r1", "At 4pm PST today, something was pressed.", "2026-12-27T01:00:00.000Z")] },
+      BLUESKY_MIRROR_SOURCES.find((s) => s.id === "bsky:thsottiaux-eurosky")!,
+      24,
+      nowMs,
+    );
+    expect(prefilterItem(items[0]).passed).toBe(true);
+  });
+});
+
+describe("malformed model answers", () => {
+  const item = {
+    id: "m1",
+    sourceId: "bsky:thsottiaux",
+    sourceKind: "bluesky" as const,
+    productHint: "Codex" as const,
+    author: "@thsottiaux",
+    text: "At 4pm PST today, something was pressed.",
+    url: "https://x.com/thsottiaux",
+    publishedAt: "2026-12-28T00:04:00.000Z",
+    highTrustOfficial: true,
+  };
+  const reply = (answer: object) =>
+    new Response(
+      JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(answer) }] } }] }),
+    );
+  const broken = { isRelevant: true, product: "Codex", eventType: "unplanned_reset", titleUk: "x".repeat(140) };
+
+  it("asks again and uses the well-formed second answer", async () => {
+    const answers = [broken, { ...broken, titleUk: "Скид лімітів Codex", statusUk: "Вже діє", summaryUk: "Кнопку натиснуто." }];
+    let calls = 0;
+    const alert = await classifyItemWithGemini(item, "k", "m", async () => reply(answers[calls++]));
+    expect(calls).toBe(2);
+    expect(alert?.summaryUk).toBe("Кнопку натиснуто.");
+  });
+
+  it("replaces an overlong title when both answers are broken", async () => {
+    const alert = await classifyItemWithGemini(item, "k", "m", async () => reply(broken));
+    expect(alert?.titleUk).toBe("Позаплановий скид лімітів");
+    expect(alert?.statusUk).toBe("Вже діє");
   });
 });

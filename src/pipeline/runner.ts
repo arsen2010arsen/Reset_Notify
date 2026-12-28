@@ -29,6 +29,7 @@ const MAX_CLASSIFY_PER_CYCLE = 5;
 const MAX_ALERTS_PER_CYCLE = 3;
 // Free tier allows 50 external subrequests; sources and Gemini take about 20
 const MAX_SENDS_PER_CYCLE = 30;
+const CONTEXT_MS = 72 * 3600_000;
 
 export interface RunCycleOptions {
   dryRun?: boolean;
@@ -280,6 +281,13 @@ export async function runMonitorCycle(
   let seenItemsDirty = false;
   let seenEventsDirty = false;
   const sentAlerts: SentAlertRecord[] = [];
+  // What was already promised lets the model read a riddle like "it's done"
+  let recentContext: string[] | undefined;
+  const loadRecentContext = async () =>
+    (recentContext ??= (await store.loadMeta()).recentAlerts
+      .filter((a) => nowMs - Date.parse(a.sentAt) < CONTEXT_MS)
+      .slice(0, 5)
+      .map((a) => `- ${a.sentAt} ${a.product} ${a.eventType}: ${a.summaryUk.slice(0, 200)}`));
   const maxAlerts = Math.max(
     1,
     Math.min(
@@ -333,6 +341,7 @@ export async function runMonitorCycle(
         env.GEMINI_API_KEY,
         geminiModel,
         fetchFn,
+        await loadRecentContext(),
       );
     } catch (error) {
       if (!(error instanceof ClassifierUnavailableError)) throw error;

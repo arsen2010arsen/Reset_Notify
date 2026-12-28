@@ -68,6 +68,11 @@ export function prefilterItem(item: RawItem): PrefilterResult {
     return { passed: false, reason: "empty_text" };
   }
 
+  // No word list can predict "something was pressed": let Gemini read everything
+  if (item.classifyAll) {
+    return { passed: true, reason: "lead_account" };
+  }
+
   // Gemini search items already come from a targeted search prompt; still guard against explainers
   const hasStrongPhrase = STRONG_SPECIAL_PHRASES.some((re) =>
     re.test(haystack),

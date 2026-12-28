@@ -145,6 +145,7 @@ export function parseBlueskyFeed(
       url,
       publishedAt: new Date(publishedMs).toISOString(),
       highTrustOfficial: config.highTrustOfficial,
+      classifyAll: config.classifyAll,
     });
   }
 
