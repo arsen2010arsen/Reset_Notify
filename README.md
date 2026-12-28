@@ -13,7 +13,7 @@
 ## Джерела даних (100% безкоштовні)
 
 1. **Bluesky X-дзеркала (`*/10 * * * *`)** — миттєві дзеркала офіційних акаунтів (`@ClaudeDevs`, `@bcherny`, `@trq212`, `@AnthropicAI`, `@thsottiaux`, `@OpenAI`, `@sama`).
-   **Трекери скидів** — `gemini-resets.com` і `claude-reset.com` у Bluesky: незалежні сторінки, що цитують `@_mohansolo` та оголошення Claude, для яких прямих дзеркал немає.
+   **Трекери скидів** — `gemini-resets.com`, `claude-reset.com` і запасний `limitdigest` у Bluesky: незалежні сторінки, що цитують `@_mohansolo` та оголошення Claude, для яких прямих дзеркал немає.
    Якщо джерело не відповідає понад годину або дзеркало 7 днів не дає нових постів, адмін отримує повідомлення в Telegram.
 2. **Офіційні Status RSS (`*/10 * * * *`)** — `status.claude.com`, `status.openai.com`.
 3. **Новинні RSS (`5,35 * * * *`)** — Bing News RSS + 9to5Google + TestingCatalog + TechCrunch AI + XDA для Antigravity, Claude і Codex.

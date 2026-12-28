@@ -126,8 +126,11 @@ export function formatSourcesHtml(): string {
       lines.push(`Напряму: ${direct.map(escapeHtml).join(", ")}`);
     }
     if (indirect.length > 0) {
-      const tracker = trackers.find((t) => t.product === product);
-      const via = tracker ? `Через трекер ${tracker.handle} і новини` : "Лише через новини";
+      const covering = trackers.filter((t) => !t.product || t.product === product);
+      const via =
+        covering.length > 0
+          ? `Через трекери ${covering.map((t) => t.handle).join(", ")} і новини`
+          : "Лише через новини";
       lines.push(`${via}: ${indirect.map(escapeHtml).join(", ")}`);
     }
   }

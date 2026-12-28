@@ -142,6 +142,7 @@ export function parseBlueskyFeed(
 
     const text = parts.join("\n");
     if (!text) continue;
+    if (config.only && !config.only.test(text)) continue;
 
     const xUrl = extractXStatusUrl(record, config.xHandle, post);
     const url =

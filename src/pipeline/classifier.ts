@@ -242,7 +242,7 @@ const CLASSIFIER_SYSTEM_PROMPT = `Ти — точний фільтр і реда
 - "How about I reset every single day for a few days." → isRelevant = false
 - "Was stuck, got through" → isRelevant = false
 
-ТРЕКЕРИ (gemini-resets.com, claude-reset.com):
+ТРЕКЕРИ (gemini-resets.com, claude-reset.com, limitdigest.com):
 - Це незалежні сторінки, що цитують оголошення розробників. "usage limits just reset" із цитатою — реальна подія.
 - Прогноз "Next ... reset: N% chance" — НЕ подія і не дата скиду.
 - Місячні підсумки ("November in Gemini resets: 6 resets") — isRelevant = false.

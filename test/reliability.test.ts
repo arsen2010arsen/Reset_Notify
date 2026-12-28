@@ -307,3 +307,20 @@ describe("broken source notices", () => {
     expect(messages[0].text).toContain("bsky:claudedevs");
   });
 });
+
+describe("backup tracker", () => {
+  it("takes reset notices for the three products and nothing else", () => {
+    const cfg = BLUESKY_MIRROR_SOURCES.find((s) => s.id === "tracker:limitdigest")!;
+    const at = "2026-12-27T01:00:00.000Z";
+    const texts = [
+      "Gemini limits reset (Dec 28, 4:11 PM EST) Source: @_mohansolo on X",
+      "Codex and ChatGPT limits reset (Dec 27, 7:04 PM EST) Source: @thsottiaux on X",
+      "windsurf limits reset (Dec 25, 12:03 PM EST) Christmas usage reset",
+      "Claude banked reset granted (Nov 10, 4:59 PM EST)",
+      "Holding both Claude resets? The Nov 10 full reset refills every model",
+      "Claude Opus 5.6 is half the API price of GPT-6.3 Astra",
+    ];
+    const items = parseBlueskyFeed({ feed: texts.map((t, i) => post(`l${i}`, t, at)) }, cfg, 24, nowMs);
+    expect(items.map((i) => i.text.slice(0, 6))).toEqual(["Gemini", "Codex ", "Claude"]);
+  });
+});

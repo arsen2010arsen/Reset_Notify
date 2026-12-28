@@ -4,7 +4,10 @@ export interface BlueskyMirrorConfig {
   id: string;
   handle: string;
   xHandle: string;
-  product: Product;
+  /** Left out for a feed that covers several products. */
+  product?: Product;
+  /** Keep only posts matching this, for feeds that also publish articles. */
+  only?: RegExp;
   highTrustOfficial: boolean;
   /** Announces resets in riddles: every post goes to the classifier. */
   classifyAll?: boolean;
@@ -99,6 +102,15 @@ export const BLUESKY_MIRROR_SOURCES: readonly BlueskyMirrorConfig[] = [
     handle: "claude-reset.com",
     xHandle: "claude-reset.com",
     product: "Claude",
+    highTrustOfficial: false,
+    tracker: true,
+  },
+  // Second, independent operator in case a tracker above stops
+  {
+    id: "tracker:limitdigest",
+    handle: "limitdigest.bsky.social",
+    xHandle: "limitdigest.com",
+    only: /^(claude|codex|gemini|antigravity)\b[^\n(]{0,30}(limits reset|banked reset)/i,
     highTrustOfficial: false,
     tracker: true,
   },
